@@ -55,6 +55,29 @@ python3 database/test_database.py
 
 The tests run against PostgreSQL in a temporary schema that is rolled back. CI runs the same tests. The monthly report uses Harare calendar boundaries and totals all transfer statuses. It returns customers with transfers recorded in that month. The pending report uses a strict cutoff, so a transfer exactly one hour old is excluded. Amounts must be representable to the cent, and fees round to the nearest cent with half cents rounded up.
 
+## Transfer API
+
+All amounts are in USD. On a seeded database, this request creates a transfer for customer 1 using recipient 1. Use the returned `id` to look up or cancel the transfer.
+
+```sh
+curl --fail-with-body http://localhost:8080/transfers \
+  -H 'Content-Type: application/json' \
+  -d '{"customerId":1,"recipientId":1,"amount":100.00}'
+```
+
+| Endpoint | Result |
+| --- | --- |
+| `POST /transfers` | Creates a pending transfer and returns HTTP 201 with its details and a `Location` header. Invalid input returns HTTP 400 with a message. |
+| `GET /transfers/{id}` | Returns the transfer or HTTP 404. |
+| `PATCH /transfers/{id}/cancel` | Returns the cancelled transfer, HTTP 404 for an unknown ID, or HTTP 409 if the transfer is no longer pending. |
+| `GET /customers/{id}/transfers` | Returns transfers newest first, with an empty list if there are none. Add `?status=PENDING` to filter by an exact uppercase status. An invalid status returns HTTP 400. |
+
+Run the HTTP tests against the running Compose stack. They create two sample transfers in the database. Pass `--base-url` if you changed the API port.
+
+```sh
+python3 backend/test_api.py
+```
+
 ## Task order
 
 1. Create the PostgreSQL schema, seed it with fictional data, and verify the three reporting queries.
@@ -63,4 +86,4 @@ The tests run against PostgreSQL in a temporary schema that is rolled back. CI r
 4. Package the API and database with Docker Compose, add CI, and document how to run the service and tests.
 5. Rehearse a fresh start, a valid transfer, an invalid transfer, cancellation, and the query results for the presentation.
 
-The local stack, database schema, sample data, reporting queries, health endpoint, and Java fee calculator are in place. The transfer endpoints are pending.
+The database, Java fee calculator, and transfer API are implemented. The final packaging check and presentation rehearsal are pending.
