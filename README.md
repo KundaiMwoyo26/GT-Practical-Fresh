@@ -8,7 +8,7 @@ Wiremit transfers service for the Graduate Trainee engineering practical. I focu
 | --- | --- |
 | `database/` | PostgreSQL `schema.sql`, `seed.sql`, and `queries.sql` |
 | `backend/` | Java 25 API with Spring Boot, Maven, and JUnit tests |
-| `frontend/` | React service status page built with Vite |
+| `frontend/` | React transfers workspace built with Vite |
 | `.github/workflows/` | GitHub Actions workflow that runs the tests on pushes |
 | Repository root | Docker Compose configuration and `.env.example` |
 
@@ -20,7 +20,7 @@ With Docker and Docker Compose v2 installed, start PostgreSQL, the API, and the 
 docker compose up --build --wait
 ```
 
-Open [the React status page](http://localhost:4173) when the command completes. The backend checks its PostgreSQL connection before the frontend starts, and Compose also checks the full chain through the frontend proxy.
+Open [the React transfers workspace](http://localhost:4173) when the command completes. Use the demo account selector to create transfers to the seeded recipients, review activity, or cancel a pending transfer. The backend checks its PostgreSQL connection before the frontend starts, and Compose also checks the full chain through the frontend proxy.
 
 ```sh
 curl --fail http://localhost:8080/health
@@ -66,6 +66,7 @@ All transfer amounts are in USD.
 
 | Endpoint | Result |
 | --- | --- |
+| `GET /customers` | Returns demo customers with their saved recipients. |
 | `POST /transfers` | Creates a pending transfer and returns HTTP 201 with its details and a `Location` header. Invalid input returns HTTP 400 with a message. |
 | `GET /transfers/{id}` | Returns the transfer or HTTP 404. |
 | `PATCH /transfers/{id}/cancel` | Returns the cancelled transfer, HTTP 404 for an unknown ID, or HTTP 409 if the transfer is no longer pending. |
@@ -100,7 +101,7 @@ docker compose -p "$DEMO_PROJECT" exec -T db sh -c \
   'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/queries.sql
 ```
 
-1. Confirm the service is healthy. The [React status page](http://localhost:14193) shows the same health check through the frontend proxy.
+1. Confirm the service is healthy. The [React workspace](http://localhost:14193) shows service health through the frontend proxy.
 2. Show the HTTP 201 response for the USD 100.00 transfer. It starts as `PENDING`, with a USD 3.00 fee and a USD 103.00 total.
 3. Show that USD 9.99 returns HTTP 400 with the allowed amount range, then cancel the valid transfer and show its `CANCELLED` status.
 4. Walk through the SQL results in order. Point out the older pending transfers, the monthly totals ranked by amount, and Kuda Ncube, who has never sent a transfer.
@@ -114,4 +115,4 @@ docker compose -p "$DEMO_PROJECT" down --volumes
 
 ## What I would do next
 
-I would add authentication and restrict transfer access to the signed-in customer, then add a React form and history view for the demo.
+I would add authentication and restrict transfers and saved recipients to the signed-in customer. The demo account selector loads the seeded customer and recipient records from PostgreSQL.

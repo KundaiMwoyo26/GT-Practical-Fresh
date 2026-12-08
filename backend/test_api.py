@@ -34,10 +34,21 @@ def run(api):
     _, health = api.expect(200, "GET", "/health")
     assert health == {"status": "ok"}, health
 
+    _, directory = api.expect(200, "GET", "/customers")
+    assert {
+        (customer["id"], customer["name"]): {recipient["name"] for recipient in customer["recipients"]}
+        for customer in directory
+    } == {
+        (1, "Rudo Moyo"): {"Nyasha Moyo", "Tendai Moyo"},
+        (2, "Tariro Dube"): {"Farai Dube"},
+        (3, "Kuda Ncube"): {"Shingai Ncube"},
+    }, directory
+
     history_path = "/customers/1/transfers"
     _, first_history = api.expect(200, "GET", history_path)
     _, second_history = api.expect(200, "GET", "/customers/2/transfers")
-    request = {"customerId": 1, "recipientId": first_history[0]["recipientId"], "amount": 67.50}
+    first_recipient = next(recipient for recipient in directory[0]["recipients"] if recipient["name"] == "Nyasha Moyo")
+    request = {"customerId": 1, "recipientId": first_recipient["id"], "amount": 67.50}
 
     invalid_cases = [
         ({**request, "customerId": 999999}, "existing customer"),
