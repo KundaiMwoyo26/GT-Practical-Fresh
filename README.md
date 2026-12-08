@@ -63,4 +63,4 @@ The tests run against PostgreSQL in a temporary schema that is rolled back. CI r
 4. Package the API and database with Docker Compose, add CI, and document how to run the service and tests.
 5. Rehearse a fresh start, a valid transfer, an invalid transfer, cancellation, and the query results for the presentation.
 
-The local stack, database schema, sample data, reporting queries, and health endpoint are in place. The Java fee calculator and transfer endpoints are pending.
+The local stack, database schema, sample data, reporting queries, health endpoint, and Java fee calculator are in place. The transfer endpoints are pending.
