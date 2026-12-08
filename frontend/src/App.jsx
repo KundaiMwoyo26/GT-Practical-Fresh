@@ -22,6 +22,10 @@ function Header({ view, customer, customers, onCustomerChange, onCreate }) {
           </a>
         </nav>
         <div className="header-actions">
+          <button className="primary-button header-create" type="button" onClick={onCreate}
+            disabled={!customer} aria-label="New transfer">
+            <PlusIcon size={19} weight="bold" /><span>New transfer</span>
+          </button>
           {customer && <label className="account-control">
             <span className="avatar account-avatar" aria-hidden="true">{initials(customer.name)}</span>
             <span className="account-name" aria-hidden="true">
@@ -32,10 +36,6 @@ function Header({ view, customer, customers, onCustomerChange, onCreate }) {
               {customers.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>}
-          <button className="primary-button header-create" type="button" onClick={onCreate}
-            disabled={!customer} aria-label="New transfer">
-            <PlusIcon size={19} weight="bold" /><span>New transfer</span>
-          </button>
         </div>
       </div>
     </header>
