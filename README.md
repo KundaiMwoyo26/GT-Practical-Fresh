@@ -1,5 +1,7 @@
 # Wiremit Transfers
 
+![Wiremit transfer dashboard with account totals and recent transfers](docs/dashboard.png)
+
 Wiremit Transfers is a demo service for sending USD to saved recipients. It validates recipient ownership, calculates the fee and total, stores the transfer as pending, and lets operators review or cancel pending transfers. The React dashboard shows recent activity, and the Transactions view supports search by recipient or transfer ID and filtering by status.
 
 The implementation focuses on backend and data integrity. Java uses decimal arithmetic for the fee, PostgreSQL enforces recipient ownership with a composite foreign key, and cancellation uses a conditional database update so only one request can cancel a pending transfer.
