@@ -18,16 +18,22 @@ function getRecipient(customer, id) {
   return customer.recipients.find((recipient) => recipient.id === id)?.name ?? 'Recipient #' + id;
 }
 
-function quote(amount) {
+function validateAmount(amount) {
   const value = amount.trim();
-  if (!/^\d+(?:\.\d{0,2})?$/.test(value)) return null;
+  if (!value) return { error: 'Enter the amount to send.' };
+  if (!/^\d+(?:\.\d*)?$/.test(value)) {
+    return { error: 'Enter a USD amount using digits and a decimal point, such as 25.50.' };
+  }
 
   const [whole, fraction = ''] = value.split('.');
+  if (fraction.length > 2) return { error: 'Use at most two decimal places.' };
+
   const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-  if (cents < 1000 || cents > 100000) return null;
+  if (cents < 1000) return { error: 'Enter at least $10.00.' };
+  if (cents > 100000) return { error: 'Enter $1,000.00 or less.' };
 
   const fee = Math.max(200, Math.floor((cents * 3 + 50) / 100));
-  return { amount: cents / 100, fee: fee / 100, total: (cents + fee) / 100 };
+  return { estimate: { amount: cents / 100, fee: fee / 100, total: (cents + fee) / 100 } };
 }
 
 async function api(path, options) {
@@ -45,4 +51,4 @@ async function api(path, options) {
   return data;
 }
 
-export { api, getRecipient, initials, quote, statuses, transferDate, usd };
+export { api, getRecipient, initials, statuses, transferDate, usd, validateAmount };

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRightIcon, CaretDownIcon, XIcon } from '@phosphor-icons/react';
 import { StatusBadge } from './Transactions.jsx';
-import { api, getRecipient, quote, transferDate, usd } from './transfers.js';
+import { api, getRecipient, transferDate, usd, validateAmount } from './transfers.js';
 
 function Modal({ dialog, title, subtitle, busy, onClose, children }) {
   useEffect(() => {
@@ -27,30 +27,35 @@ function CreateTransferDialog({ customer, onCreated, onClose }) {
   const dialog = useRef(null);
   const [recipientId, setRecipientId] = useState('');
   const [amount, setAmount] = useState('');
-  const [error, setError] = useState('');
+  const [recipientTouched, setRecipientTouched] = useState(false);
+  const [amountTouched, setAmountTouched] = useState(false);
+  const [requestError, setRequestError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const estimate = quote(amount);
+
+  const hasRecipients = customer.recipients.length > 0;
+  const recipient = customer.recipients.find(({ id }) => String(id) === recipientId);
+  const { estimate, error: amountError } = validateAmount(amount);
+  const shownAmountError = amountTouched && amountError;
+  const recipientError = !hasRecipients ? 'This customer has no saved recipients.' :
+    recipientTouched && !recipient ? 'Choose a saved recipient.' : '';
+  const canSubmit = Boolean(recipient && estimate && !submitting);
 
   async function submit(event) {
     event.preventDefault();
-    setError('');
-    if (!estimate) {
-      setError('Enter an amount from $10.00 to $1,000.00 with at most two decimal places.');
-      event.currentTarget.elements.amount.focus();
-      return;
-    }
+    if (!canSubmit) return;
 
+    setRequestError('');
     setSubmitting(true);
     try {
       const transfer = await api('/transfers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customerId: customer.id, recipientId: Number(recipientId), amount: estimate.amount }),
+        body: JSON.stringify({ customerId: customer.id, recipientId: recipient.id, amount: estimate.amount }),
       });
       onCreated(transfer);
       dialog.current.close();
     } catch (failure) {
-      setError(failure.message);
+      setRequestError(failure.message);
     } finally {
       setSubmitting(false);
     }
@@ -58,36 +63,50 @@ function CreateTransferDialog({ customer, onCreated, onClose }) {
 
   return (
     <Modal dialog={dialog} title="New transfer" subtitle={'From ' + customer.name} busy={submitting} onClose={onClose}>
-      <form className="transfer-form" onSubmit={submit}>
+      <form className="transfer-form" onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="recipient">Recipient</label>
           <div className="select-wrap">
             <select id="recipient" value={recipientId} required data-initial-focus
-              disabled={submitting || customer.recipients.length === 0}
-              onChange={(event) => { setRecipientId(event.target.value); setError(''); }}>
-              <option value="">{customer.recipients.length ? 'Choose a saved recipient' : 'No saved recipients'}</option>
+              disabled={submitting || !hasRecipients} aria-invalid={Boolean(recipientError)}
+              aria-describedby={recipientError ? 'recipient-error' : undefined}
+              onBlur={() => setRecipientTouched(true)}
+              onChange={(event) => {
+                setRecipientId(event.target.value);
+                setRecipientTouched(true);
+                setRequestError('');
+              }}>
+              <option value="">Choose a saved recipient</option>
               {customer.recipients.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
             <CaretDownIcon size={16} />
           </div>
+          {recipientError && <span id="recipient-error" className="field-error" role="alert">{recipientError}</span>}
         </div>
         <div className="field">
           <label htmlFor="amount">Amount to send</label>
           <div className="amount-input">
             <span aria-hidden="true">$</span>
             <input id="amount" name="amount" inputMode="decimal" placeholder="0.00" required
-              aria-describedby="amount-limit" value={amount} disabled={submitting}
-              onChange={(event) => { setAmount(event.target.value); setError(''); }} />
+              aria-describedby="amount-hint" aria-invalid={Boolean(shownAmountError)}
+              value={amount} disabled={submitting} onBlur={() => setAmountTouched(true)}
+              onChange={(event) => {
+                setAmount(event.target.value);
+                setAmountTouched(true);
+                setRequestError('');
+              }} />
             <span className="currency">USD</span>
           </div>
-          <span className="field-hint" id="amount-limit">$10.00 to $1,000.00 per transfer</span>
+          <span className={shownAmountError ? 'field-error' : 'field-hint'} id="amount-hint" aria-live="polite">
+            {shownAmountError || '$10.00 to $1,000.00 per transfer'}
+          </span>
         </div>
         <dl className="quote">
           <div><dt>Transfer fee <small>3% · $2.00 min.</small></dt><dd>{estimate ? usd.format(estimate.fee) : '—'}</dd></div>
           <div className="quote-total"><dt>Total to pay</dt><dd>{estimate ? usd.format(estimate.total) : '—'}</dd></div>
         </dl>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="primary-button send-button" type="submit" disabled={submitting || customer.recipients.length === 0}>
+        {requestError && <p className="form-error" role="alert">{requestError}</p>}
+        <button className="primary-button send-button" type="submit" disabled={!canSubmit}>
           {submitting ? 'Creating transfer…' : 'Create transfer'}<ArrowRightIcon size={19} />
         </button>
       </form>

@@ -211,7 +211,11 @@ h1, h2, p, dl, dd { margin: 0; }
   font-weight: 700;
   letter-spacing: .35px;
 }
-.field-hint { color: var(--muted); font-size: 12px; }
+.field-hint, .field-error { font-size: 12px; line-height: 1.4; }
+.field-hint { color: var(--muted); }
+.field-error { color: #a33020; }
+.select-wrap select[aria-invalid="true"],
+.amount-input:has(input[aria-invalid="true"]) { border-color: #a33020; }
 .quote { display: grid; gap: 10px; border-radius: 13px; padding: 14px; background: #f1f6f2; }
 .quote > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .quote dt { color: #43564c; font-size: 13px; }
