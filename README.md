@@ -1,40 +1,46 @@
 # GT-Practical
 
-Wiremit transfers service for the Graduate Trainee engineering practical. The focus is a well-validated API, accurate USD fee calculations, and a setup reviewers can reproduce locally.
+Wiremit transfers service for the Graduate Trainee engineering practical. I focused on backend validation because a transfer must charge the correct amount and reach a recipient saved by that customer. The API tests exercise those rules against PostgreSQL.
 
 ## Project layout
 
-| Path | Planned contents |
+| Path | Contents |
 | --- | --- |
 | `database/` | PostgreSQL `schema.sql`, `seed.sql`, and `queries.sql` |
 | `backend/` | Java 25 API with Spring Boot, Maven, and JUnit tests |
-| `frontend/` | React demo built with Vite |
+| `frontend/` | React service status page built with Vite |
 | `.github/workflows/` | GitHub Actions workflow that runs the tests on pushes |
 | Repository root | Docker Compose configuration and `.env.example` |
 
 ## Run locally
 
-With Docker running, start PostgreSQL, the API, and the React frontend from the repository root.
+With Docker and Docker Compose v2 installed, start PostgreSQL, the API, and the React frontend from the repository root.
 
 ```sh
 docker compose up --build --wait
 ```
 
-Open [the React app](http://localhost:4173) when the command completes. Compose checks the full chain through `/api/health`, and the page displays its status. You can also call the API directly.
+Open [the React status page](http://localhost:4173) when the command completes. The backend checks its PostgreSQL connection before the frontend starts, and Compose also checks the full chain through the frontend proxy.
 
 ```sh
 curl --fail http://localhost:8080/health
 ```
 
-A healthy API returns `{"status":"ok"}`. If it cannot reach PostgreSQL, it returns HTTP 503. The Compose defaults are for local use. Copy `.env.example` to `.env` before the first run if you want to change the database credentials or published ports. Use `docker compose down` to stop the services and retain database data.
+A healthy API returns `{"status":"ok"}`. If it cannot reach PostgreSQL, it returns HTTP 503. The backend reads `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` from the environment. Compose supplies local defaults. Copy `.env.example` to `.env` before the first run to customize the database credentials or published ports. If another stack is using the defaults, set `API_PORT` and `WEB_PORT` to unused ports.
+
+Use `docker compose down` to stop the services and retain the database volume.
 
 ## Build and test
 
+Run the same checks that GitHub Actions runs on each push. The test scripts use the Python 3.11 standard library and work on newer versions.
+
 ```sh
-docker compose build backend frontend
+docker compose up --build --wait
+python3 database/test_database.py
+python3 backend/test_api.py
 ```
 
-The backend build runs the JUnit tests, and the frontend build checks that Vite can produce a production bundle. GitHub Actions runs the same builds on every push.
+The backend build runs JUnit, and the frontend build produces the Vite bundle. The HTTP tests add two sample transfers. Pass `--base-url http://localhost:<port>` if you changed the API port.
 
 For frontend development, leave the Compose stack running and start Vite from `frontend/` with `npm ci` followed by `npm run dev -- --port 5174`. Vite sends `/api` requests to `http://localhost:8080` by default. Set `API_TARGET` if you change the API port.
 
@@ -46,14 +52,13 @@ On a new PostgreSQL volume, Compose loads `database/schema.sql` and `database/se
 docker compose exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/01-schema.sql -f /docker-entrypoint-initdb.d/02-seed.sql'
 ```
 
-To run all three reports and the automated database tests, use these commands from the repository root.
+Run all three reports from the repository root.
 
 ```sh
 docker compose exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/queries.sql
-python3 database/test_database.py
 ```
 
-The tests run against PostgreSQL in a temporary schema that is rolled back. CI runs the same tests. The monthly report uses Harare calendar boundaries and totals all transfer statuses. It returns customers with transfers recorded in that month. The pending report uses a strict cutoff, so a transfer exactly one hour old is excluded. Amounts must be representable to the cent, and fees round to the nearest cent with half cents rounded up.
+The database tests run in a temporary schema that is rolled back. The monthly report uses Harare calendar boundaries and totals all transfer statuses. It returns customers with transfers recorded in that month. The pending report uses a strict cutoff, so a transfer exactly one hour old is excluded. Amounts must be representable to the cent, and fees round to the nearest cent with half cents rounded up.
 
 ## Transfer API
 
@@ -72,18 +77,6 @@ curl --fail-with-body http://localhost:8080/transfers \
 | `PATCH /transfers/{id}/cancel` | Returns the cancelled transfer, HTTP 404 for an unknown ID, or HTTP 409 if the transfer is no longer pending. |
 | `GET /customers/{id}/transfers` | Returns transfers newest first, with an empty list if there are none. Add `?status=PENDING` to filter by an exact uppercase status. An invalid status returns HTTP 400. |
 
-Run the HTTP tests against the running Compose stack. They create two sample transfers in the database. Pass `--base-url` if you changed the API port.
+## What I would do next
 
-```sh
-python3 backend/test_api.py
-```
-
-## Task order
-
-1. Create the PostgreSQL schema, seed it with fictional data, and verify the three reporting queries.
-2. Implement and test the 3% fee with its USD 2.00 minimum. Use `BigDecimal` for amounts, fees, and totals.
-3. Implement the health, create, lookup, cancel, and customer history endpoints. Add automated endpoint tests, including invalid input.
-4. Package the API and database with Docker Compose, add CI, and document how to run the service and tests.
-5. Rehearse a fresh start, a valid transfer, an invalid transfer, cancellation, and the query results for the presentation.
-
-The database, Java fee calculator, and transfer API are implemented. The final packaging check and presentation rehearsal are pending.
+The presentation rehearsal is pending. With more time, I would add authentication and restrict transfer access to the signed-in customer, then add a React form and history view for the demo.
