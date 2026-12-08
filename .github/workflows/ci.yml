@@ -11,3 +11,5 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker compose build backend frontend
+      - run: docker compose up --wait db
+      - run: python3 database/test_database.py

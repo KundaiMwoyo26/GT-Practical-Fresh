@@ -38,6 +38,23 @@ The backend build runs the JUnit tests, and the frontend build checks that Vite 
 
 For frontend development, leave the Compose stack running and start Vite from `frontend/` with `npm ci` followed by `npm run dev -- --port 5174`. Vite sends `/api` requests to `http://localhost:8080` by default. Set `API_TARGET` if you change the API port.
 
+## Task 1 database
+
+On a new PostgreSQL volume, Compose loads `database/schema.sql` and `database/seed.sql`. The seed contains three fictional customers, four recipients, and ten transfers across all four statuses. If you have an empty volume from the original scaffold, start the stack with the updated Compose file, then load the schema and seed once in a single transaction.
+
+```sh
+docker compose exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/01-schema.sql -f /docker-entrypoint-initdb.d/02-seed.sql'
+```
+
+To run all three reports and the automated database tests, use these commands from the repository root.
+
+```sh
+docker compose exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/queries.sql
+python3 database/test_database.py
+```
+
+The tests run against PostgreSQL in a temporary schema that is rolled back. CI runs the same tests. The monthly report uses Harare calendar boundaries and totals all transfer statuses. It returns customers with transfers recorded in that month. The pending report uses a strict cutoff, so a transfer exactly one hour old is excluded. Amounts must be representable to the cent, and fees round to the nearest cent with half cents rounded up.
+
 ## Task order
 
 1. Create the PostgreSQL schema, seed it with fictional data, and verify the three reporting queries.
@@ -46,4 +63,4 @@ For frontend development, leave the Compose stack running and start Vite from `f
 4. Package the API and database with Docker Compose, add CI, and document how to run the service and tests.
 5. Rehearse a fresh start, a valid transfer, an invalid transfer, cancellation, and the query results for the presentation.
 
-The local stack and health endpoint are in place. The database schema, sample data, reporting queries, fee calculator, and transfer features are pending.
+The local stack, database schema, sample data, reporting queries, and health endpoint are in place. The Java fee calculator and transfer endpoints are pending.
