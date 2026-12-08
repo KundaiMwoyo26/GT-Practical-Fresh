@@ -63,17 +63,13 @@ function useApiData(path) {
 function Workspace({ view, customer, creating, onCloseCreate }) {
   const { data: transfers, error, reload } = useApiData('/customers/' + customer.id + '/transfers');
   const [selected, setSelected] = useState(null);
-  const [created, setCreated] = useState(null);
   const activity = { customer, transfers, error, retry: reload, onSelect: setSelected };
 
   return (
     <>
-      {created && <p className="workspace-notice" role="status">
-        Transfer #{created.id} created. It is now pending.
-      </p>}
       {view === 'dashboard' ? <Dashboard {...activity} /> : <Transactions {...activity} />}
       {creating && <CreateTransferDialog customer={customer} onClose={onCloseCreate}
-        onCreated={(transfer) => { setCreated(transfer); reload(); }} />}
+        onCreated={reload} />}
       {selected !== null && <TransferDetails key={selected} id={selected} customer={customer}
         onClose={() => setSelected(null)} onCancelled={reload} />}
     </>
