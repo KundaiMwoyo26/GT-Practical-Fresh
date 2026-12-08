@@ -20,7 +20,7 @@ With Docker and Docker Compose v2 installed, start PostgreSQL, the API, and the 
 docker compose up --build --wait
 ```
 
-Open [the React transfers workspace](http://localhost:4173) when the command completes. Use the demo account selector to create transfers to the seeded recipients, review activity, or cancel a pending transfer. The backend checks its PostgreSQL connection before the frontend starts, and Compose also checks the full chain through the frontend proxy.
+Open [the React transfers workspace](http://localhost:4173) when the command completes. The dashboard summarizes the selected demo account. Use **New transfer** to open the transfer form, or **Transactions** to search by recipient or transfer ID, filter by status, view details, and cancel pending transfers. The backend checks its PostgreSQL connection before the frontend starts, and Compose also checks the full chain through the frontend proxy.
 
 ```sh
 curl --fail http://localhost:8080/health
@@ -101,7 +101,7 @@ docker compose -p "$DEMO_PROJECT" exec -T db sh -c \
   'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/queries.sql
 ```
 
-1. Confirm the service is healthy. The [React workspace](http://localhost:14193) shows service health through the frontend proxy.
+1. Confirm the service is healthy. The [React workspace](http://localhost:14193) shows the selected account’s transfer totals and recent activity.
 2. Show the HTTP 201 response for the USD 100.00 transfer. It starts as `PENDING`, with a USD 3.00 fee and a USD 103.00 total.
 3. Show that USD 9.99 returns HTTP 400 with the allowed amount range, then cancel the valid transfer and show its `CANCELLED` status.
 4. Walk through the SQL results in order. Point out the older pending transfers, the monthly totals ranked by amount, and Kuda Ncube, who has never sent a transfer.
