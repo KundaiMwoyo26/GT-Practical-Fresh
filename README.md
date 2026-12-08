@@ -62,13 +62,7 @@ The database tests run in a temporary schema that is rolled back. The monthly re
 
 ## Transfer API
 
-All amounts are in USD. On a seeded database, this request creates a transfer for customer 1 using recipient 1. Use the returned `id` to look up or cancel the transfer.
-
-```sh
-curl --fail-with-body http://localhost:8080/transfers \
-  -H 'Content-Type: application/json' \
-  -d '{"customerId":1,"recipientId":1,"amount":100.00}'
-```
+All transfer amounts are in USD.
 
 | Endpoint | Result |
 | --- | --- |
@@ -77,6 +71,47 @@ curl --fail-with-body http://localhost:8080/transfers \
 | `PATCH /transfers/{id}/cancel` | Returns the cancelled transfer, HTTP 404 for an unknown ID, or HTTP 409 if the transfer is no longer pending. |
 | `GET /customers/{id}/transfers` | Returns transfers newest first, with an empty list if there are none. Add `?status=PENDING` to filter by an exact uppercase status. An invalid status returns HTTP 400. |
 
+## Presentation rehearsal
+
+Allow about ten minutes. Start a separate Compose project from the repository root so it seeds a fresh database. The example uses ports 18093 and 14193 to leave the default ports free.
+
+```sh
+DEMO_PROJECT="wiremit-demo-$(date +%s)"
+API_PORT=18093 WEB_PORT=14193 docker compose -p "$DEMO_PROJECT" up --build --wait
+
+api=http://localhost:18093
+curl -fsS "$api/health"
+printf '\n'
+
+transfer=$(curl -sS --fail-with-body -D /dev/stderr "$api/transfers" \
+  -H 'Content-Type: application/json' \
+  -d '{"customerId":1,"recipientId":1,"amount":100.00}')
+printf '%s\n' "$transfer" | python3 -m json.tool
+transfer_id=$(printf '%s\n' "$transfer" | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])')
+
+curl -sS -w '\nHTTP %{http_code}\n' "$api/transfers" \
+  -H 'Content-Type: application/json' \
+  -d '{"customerId":1,"recipientId":1,"amount":9.99}'
+
+curl -sS --fail-with-body -w '\nHTTP %{http_code}\n' \
+  -X PATCH "$api/transfers/$transfer_id/cancel"
+
+docker compose -p "$DEMO_PROJECT" exec -T db sh -c \
+  'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/queries.sql
+```
+
+1. Confirm the service is healthy. The [React status page](http://localhost:14193) shows the same health check through the frontend proxy.
+2. Show the HTTP 201 response for the USD 100.00 transfer. It starts as `PENDING`, with a USD 3.00 fee and a USD 103.00 total.
+3. Show that USD 9.99 returns HTTP 400 with the allowed amount range, then cancel the valid transfer and show its `CANCELLED` status.
+4. Walk through the SQL results in order. Point out the older pending transfers, the monthly totals ranked by amount, and Kuda Ncube, who has never sent a transfer.
+5. Explain why the transfer has a composite foreign key on `(customer_id, recipient_id)`. PostgreSQL enforces recipient ownership even when a write comes from outside the API.
+
+Remove the rehearsal project and its sample data when finished.
+
+```sh
+docker compose -p "$DEMO_PROJECT" down --volumes
+```
+
 ## What I would do next
 
-The presentation rehearsal is pending. With more time, I would add authentication and restrict transfer access to the signed-in customer, then add a React form and history view for the demo.
+I would add authentication and restrict transfer access to the signed-in customer, then add a React form and history view for the demo.
